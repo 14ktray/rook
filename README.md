@@ -43,7 +43,7 @@ Needs 64-bit Windows 10 (2004 or newer) or Windows 11, and Microsoft's WebView2,
 | Match your desktop icons to your wallpaper | **Desktop**, choose what you want, then **Put on my desktop** |
 | Jump to anything | **Ctrl+K** |
 
-**Good to know:** EA, Ubisoft and GOG games aren't found automatically yet, but you can add them yourself. Rook keeps up to 100 wallpapers; past that, adding one removes the oldest that isn't a favourite.
+**Good to know:** EA, Ubisoft and GOG games aren't found automatically yet, but you can add them yourself. Rook keeps up to 100 wallpapers; when it's full, remove one to add another. It never removes any for you.
 
 ## Privacy
 

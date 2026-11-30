@@ -46,12 +46,32 @@ public static class Wallpapers
     // A wallpaper you removed isn't saved again just because it's still on the desktop.
     private static string removed = "";
 
+    private static DateTime indexTime;
+    private static bool Full => Load().Count >= Max;
+    public const string FullMessage = "Your library is full. Remove a wallpaper to add another";
+
     private static List<Entry> Load()
     {
-        if (list != null) return list;
-        list = new List<Entry>();
-        try { if (File.Exists(Index)) list = JsonSerializer.Deserialize<List<Entry>>(File.ReadAllText(Index)) ?? list; }
-        catch (Exception e) { Program.Log("Wallpaper list: " + e.Message); }
+        // Read again when something else has changed the list, so saving never overwrites it.
+        var time = File.Exists(Index) ? File.GetLastWriteTimeUtc(Index) : default;
+        if (list != null && (time == indexTime || time == default)) return list;
+        string text = "";
+        List<Entry> fresh;
+        try
+        {
+            text = File.Exists(Index) ? File.ReadAllText(Index) : "[]";
+            fresh = JsonSerializer.Deserialize<List<Entry>>(text) ?? new List<Entry>();
+        }
+        catch (JsonException e)
+        {
+            Program.Log("Wallpaper list: " + e.Message);
+            if (list != null) return list;
+            // A damaged list is put aside rather than written over.
+            File.Copy(Index, Index + ".damaged-" + DateTime.Now.ToString("yyyyMMdd-HHmmss"), true);
+            fresh = new List<Entry>();
+        }
+        list = fresh;
+        indexTime = time;
         list.RemoveAll(x => !File.Exists(Path.Combine(Dir, x.File)));
         bool changed = false;
         foreach (var e in list) if (string.IsNullOrWhiteSpace(e.Folder)) { e.Folder = GuessFolder(e.Name, e.Lively); changed = true; }
@@ -65,6 +85,7 @@ public static class Wallpapers
         string tmp = Index + ".tmp";
         File.WriteAllText(tmp, JsonSerializer.Serialize(list));
         File.Move(tmp, Index, true);
+        indexTime = File.GetLastWriteTimeUtc(Index);
     }
 
     private static string GuessFolder(string name, string lively = "")
@@ -147,7 +168,7 @@ public static class Wallpapers
     private static string PathOf(Entry e) => Path.Combine(Dir, e.File);
 
     /// <summary>Saves a copy of this picture, or finds the one already saved.</summary>
-    private static Entry Keep(string file, string name, string lively, bool store)
+    private static Entry Keep(string file, string name, string lively, bool store, bool evenIfFull = false)
     {
         byte[] data;
         using (var fs = Open(file))
@@ -156,10 +177,10 @@ public static class Wallpapers
             data = new byte[fs.Length];
             fs.ReadExactly(data);
         }
-        return KeepBytes(data, name, lively, store);
+        return KeepBytes(data, name, lively, store, evenIfFull);
     }
 
-    private static Entry KeepBytes(byte[] data, string name, string lively, bool store)
+    private static Entry KeepBytes(byte[] data, string name, string lively, bool store, bool evenIfFull = false)
     {
         string id = Convert.ToHexString(SHA256.HashData(data))[..20];
         var all = Load();
@@ -169,6 +190,8 @@ public static class Wallpapers
             if (lively.Length > 0 && known.Lively != lively) { known.Lively = lively; Save(); }
             return known;
         }
+        // Nothing is ever removed to make room: a full library just doesn't take any more.
+        if (store && !evenIfFull && Full) throw new InvalidOperationException(FullMessage);
         var dec = BitmapDecoder.Create(new MemoryStream(data), BitmapCreateOptions.IgnoreColorProfile, BitmapCacheOption.OnLoad);
         var frame = dec.Frames[0];
         string ext = dec is PngBitmapDecoder ? ".png" : dec is BmpBitmapDecoder ? ".bmp" : ".jpg";
@@ -185,14 +208,6 @@ public static class Wallpapers
         File.WriteAllBytes(tmp, data);
         File.Move(tmp, PathOf(entry), true);
         all.Add(entry);
-        while (all.Count > Max)
-        {
-            // Favourites are never dropped to make room.
-            var old = all.Where(x => !x.Fav && x.Id != last.entry?.Id && x.Id != id).OrderBy(x => x.Seen).FirstOrDefault();
-            if (old == null) break;
-            all.Remove(old);
-            foreach (var f in new[] { PathOf(old), ThumbOf(old) }) try { File.Delete(f); } catch { }
-        }
         Save();
         return entry;
     }
@@ -206,18 +221,20 @@ public static class Wallpapers
         return "";
     }
 
-    private static Entry? Now()
+    /// <summary>What's on the desktop. A new one is remembered, unless the library is full and you aren't about to replace it.</summary>
+    private static Entry? Now(bool replacing = false)
     {
         string? file = Fake != null ? File.ReadAllText(Fake).Trim() : Setups.WallpaperFile();
         if (string.IsNullOrEmpty(file) || !File.Exists(file)) { last = default; return null; }
         string stamp = file + "|" + File.GetLastWriteTimeUtc(file).Ticks;
-        if (last.stamp == stamp && last.entry != null) return last.entry;
+        bool gone = removed.Length > 0 && removed == stamp;
+        if (last.stamp == stamp && last.entry != null && (gone || Load().Any(x => x.Id == last.entry.Id) || (Full && !replacing))) return last.entry;
         string lively = LivelyFolder(file), name = Path.GetFileNameWithoutExtension(file);
         if (lively.Length > 0) { try { name = JsonDocument.Parse(File.ReadAllText(Path.Combine(lively, "LivelyInfo.json"))).RootElement.GetProperty("Title").GetString() ?? name; } catch { } }
         else if (name == "TranscodedWallpaper") name = "Windows wallpaper";
-        bool skip = removed.Length > 0 && removed == stamp;
-        if (!skip) removed = "";
-        var e = Keep(file, name, lively, !skip);
+        if (!gone) removed = "";
+        // It may be the only copy of this picture, so replacing it saves it even when the library is full.
+        var e = Keep(file, name, lively, !gone && (replacing || !Full), replacing);
         last = (stamp, e);
         return e;
     }
@@ -230,7 +247,7 @@ public static class Wallpapers
             Entry? e = null;
             try { e = Now(); } catch (Exception x) { Program.Log("Wallpaper: " + x.Message); }
             var history = Load().OrderByDescending(x => x.Seen).Select(x => new { key = x.Id, name = x.Name, width = x.Width, height = x.Height, fav = x.Fav, folder = x.Folder, animated = x.Lively.Length > 0 }).ToList();
-            return new { id = e?.Id ?? "", name = e?.Name ?? "", width = e?.Width ?? 0, height = e?.Height ?? 0, source = e == null ? "" : e.Lively.Length > 0 && LivelyApp() != null ? "Lively Wallpaper" : "Windows", history, folders = Folders() };
+            return new { id = e?.Id ?? "", name = e?.Name ?? "", width = e?.Width ?? 0, height = e?.Height ?? 0, source = e == null ? "" : e.Lively.Length > 0 && LivelyApp() != null ? "Lively Wallpaper" : "Windows", history, folders = Folders(), max = Max };
         }
     }
 
@@ -337,7 +354,7 @@ public static class Wallpapers
         {
             var e = Load().FirstOrDefault(x => x.Id == key) ?? throw new InvalidOperationException("That wallpaper isn't saved any more");
             // Whatever is up now is saved first, so you can always go back to it.
-            try { Now(); } catch (Exception x) { Program.Log("Wallpaper: " + x.Message); }
+            try { Now(true); } catch (Exception x) { Program.Log("Wallpaper: " + x.Message); }
             Apply(e);
         }
         return Current();

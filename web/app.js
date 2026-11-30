@@ -336,7 +336,7 @@ const App = (() => {
 
   // ------------------------------------------------------------------ your wallpaper
 
-  let wallNow = null, wallBusy = null, wallList = [], wallFolders = [], wallFolder = "all", wallSearch = "", wallSwitching = "";
+  let wallMax = 0, wallNow = null, wallBusy = null, wallList = [], wallFolders = [], wallFolder = "all", wallSearch = "", wallSwitching = "";
   const rgbHex = c => "#" + c.map(v => Math.round(v).toString(16).padStart(2, "0")).join("");
   /** The wallpaper's main colours, plus the one that makes the best accent. */
   function wallColors(img) {
@@ -367,6 +367,7 @@ const App = (() => {
         const w = await rpc("wallpaper");
         const keys = JSON.stringify([wallList, wallFolders]);
         wallList = w?.history || [];
+        wallMax = w?.max || 0;
         wallFolders = w?.folders || [...new Set(wallList.map(x => x.folder || "Unsorted"))];
         if (wallFolder !== "all" && !wallFolders.includes(wallFolder)) wallFolder = "all";
         if (keys !== JSON.stringify([wallList, wallFolders])) drawWallList();
@@ -441,7 +442,7 @@ const App = (() => {
     $$(".wv-folder", box).forEach(el => { const on = el.dataset.v === wallFolder; el.classList.toggle("on", on); el.classList.remove("over"); el.setAttribute("aria-pressed", on); });
     const manage = $("#wallFolderManage"); if (manage) manage.hidden = wallFolder === "all" || wallFolder === "Unsorted";
     const title = $("#wallFolderTitle"); if (title) title.textContent = wallFolder === "all" ? "Your wallpapers" : wallFolder;
-    const n = inside(wallFolder).length, sub = $("#wallFolderSub"); if (sub) sub.textContent = `${n} ${n === 1 ? "wallpaper" : "wallpapers"}. Click to use one, or drag it into a collection`;
+    const n = inside(wallFolder).length, sub = $("#wallFolderSub"); if (sub) sub.textContent = `${n} ${n === 1 ? "wallpaper" : "wallpapers"}. ${wallMax && wallList.length >= wallMax ? `Your library is full (${wallList.length} of ${wallMax}). Remove one to add more` : "Click to use one, or drag it into a collection"}`;
   }
   function wallFolderDialog(create = false) {
     const name = create ? "" : wallFolder;
@@ -638,6 +639,7 @@ const App = (() => {
   async function wallDropFiles(files) {
     const pics = files.filter(f => /^image\//.test(f.type) || PIC.test(f.name)).slice(0, 40), keys = [], failed = [];
     if (!pics.length) return toast("That isn't a picture", "Drop a JPG, PNG, BMP or WebP", "", "wall");
+    if (wallMax && wallList.length >= wallMax && pics.length > 1) return toast("Your library is full", "Remove a wallpaper to add another. Nothing was removed", "", "wall");
     toast(pics.length > 1 ? `Adding ${pics.length} pictures` : "Adding your picture", "", "", "wall");
     await wallDo(async () => {
       // Files from your PC are opened by the app itself; a picture dragged out of a browser is read here.
