@@ -8,7 +8,7 @@ root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 out = os.path.abspath(sys.argv[1])
 user = os.environ.get("USERNAME", "")
 words = [w for w in [user, *sys.argv[2:]] if len(w) > 2]
-KEEP = {".cs", ".js", ".css", ".html", ".png", ".ico", ".ttf", ".txt", ".md", ".mjs", ".ps1", ".py", ".csproj"}
+KEEP = {".cs", ".js", ".css", ".html", ".png", ".ico", ".ttf", ".txt", ".md", ".mjs", ".ps1", ".py", ".csproj", ".yml"}
 SKIP = {"bin", "obj", "dist", "release", ".git", "server"}
 
 os.makedirs(out, exist_ok=True)

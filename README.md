@@ -15,11 +15,35 @@ Games still start through their own launchers, so Steam and Epic need to be inst
 
 ## Install
 
-Download `RookSetup.exe` from the latest release and open it. It installs for your Windows account only, so there's no admin prompt, and it keeps itself up to date.
+1. Download **RookSetup.exe** from the [latest release](https://github.com/14ktray/rook/releases/latest).
+2. Open it and press **Install**. There's no admin prompt, because it installs for your Windows account only.
+3. If Windows says **"Windows protected your PC"**, that's because the installer isn't code-signed yet. Check the file first (below), then choose **More info**, then **Run anyway**.
+4. Press **Open Rook**. Your Steam and Epic games are found for you.
 
-The installer isn't code-signed, so Windows may show "Windows protected your PC". You can compare the file's SHA-256 with the one in `latest.json`, or build it yourself (below).
+**Check the file:** run this where you downloaded it, and compare the result with `sha256` in `latest.json` on the same release page.
+
+```powershell
+(Get-FileHash .\RookSetup.exe -Algorithm SHA256).Hash.ToLower()
+```
+
+**Updates:** Rook checks GitHub when it opens and every four hours, checks the update's signature, and uses the new version next time you open it. You can turn this off in **Settings > About Rook**.
+
+**Uninstall:** Windows **Settings > Apps > Installed apps > Rook**. Your settings and wallpapers stay unless you choose to delete them.
 
 Needs 64-bit Windows 10 (2004 or newer) or Windows 11, and Microsoft's WebView2, which Windows 11 already has.
+
+## Use it
+
+| To | Do this |
+|---|---|
+| Add a game Rook didn't find | **Library > Add a game** |
+| Put a game or app on your desktop | Open its page, then **Add to Desktop** |
+| Change your Discord activity | Open a game or app, then **Show on Discord** (Discord must be open on this PC) |
+| Add wallpapers | **Wallpaper**, then drop pictures anywhere on the page |
+| Match your desktop icons to your wallpaper | **Desktop**, choose what you want, then **Put on my desktop** |
+| Jump to anything | **Ctrl+K** |
+
+**Good to know:** EA, Ubisoft and GOG games aren't found automatically yet, but you can add them yourself. Rook keeps up to 100 wallpapers; past that, adding one removes the oldest that isn't a favourite.
 
 ## Privacy
 
@@ -39,7 +63,7 @@ Automatic updates need a repository and a signing key: set `RookRepo` to `owner/
 
 ## Contributing
 
-Bug reports and pull requests are welcome. Keep a pull request to one change, and say how you tested it.
+Bug reports and pull requests are welcome, including first ones. Start with [CONTRIBUTING.md](CONTRIBUTING.md) or the [good first issues](https://github.com/14ktray/rook/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22).
 
 ## Licence
 

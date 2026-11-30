@@ -1,0 +1,19 @@
+name: Something's broken
+description: A bug in Rook
+labels: [bug]
+body:
+  - type: textarea
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what you got. A screenshot helps. Hide anything personal first.
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Rook version
+      description: Settings > About Rook
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Windows version
