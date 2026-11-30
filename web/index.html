@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Rook</title>
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <div class="glow" aria-hidden="true"><img id="glowImg" alt="" hidden></div>
+  <header class="top">
+    <div class="appname" id="drag1"><i></i>Rook</div>
+    <div class="top-island" id="stats"></div>
+    <div class="dragfill" id="drag2"></div>
+    <button class="upd-btn" id="updBtn" data-act="updrestart" hidden>Update ready</button>
+    <button class="acct-btn" id="acctBtn" data-act="go" data-page="account" title="Your account"></button>
+    <div class="winbtns">
+      <button data-win="minimise" title="Minimise"><svg viewBox="0 0 12 12"><path d="M2 6h8"/></svg></button>
+      <button data-win="maximise" title="Maximise"><svg viewBox="0 0 12 12"><rect x="2.2" y="2.2" width="7.6" height="7.6" rx="1.5"/></svg></button>
+      <button data-win="close" class="x" title="Close"><svg viewBox="0 0 12 12"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg></button>
+    </div>
+  </header>
+  <div class="tabs-wrap"><nav class="tabs" id="tabs"></nav></div>
+  <main class="page" id="page"></main>
+  <div class="modal" id="modal" hidden></div>
+  <div class="presence-pill" id="presencePill" hidden></div>
+  <div class="island gone" id="island"><div class="dot" id="islandIcon"></div><div class="txt"><b id="islandTitle"></b><span id="islandText"></span></div></div>
+  <div class="credit">Game data from Steam, Microsoft, Wikipedia and CheapShark · not affiliated with any of them</div>
+  <script src="apps.js"></script>
+  <script src="apps-more.js"></script>
+  <script src="app-icons.js"></script>
+  <script src="canrun.js"></script>
+  <script src="winter.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
