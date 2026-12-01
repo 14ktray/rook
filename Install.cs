@@ -22,7 +22,7 @@ public static class Install
     public static bool Existing => File.Exists(Exe);
 
     /// <summary>Copies this program into place. A copy that's running is moved aside rather than closed.</summary>
-    public static async Task Run(bool desktop, Action<double, string> progress)
+    public static async Task Run(bool desktop, bool startup, Action<double, string> progress)
     {
         Directory.CreateDirectory(Dir);
         string next = Exe + ".new", old = Exe + ".old";
@@ -44,6 +44,7 @@ public static class Install
         progress(.9, "Adding it to your Start menu");
         Link(MenuLink);
         if (desktop) Link(DesktopLink);
+        if (startup != Startup.On || startup) Startup.Set(startup, Exe);
         progress(.96, "Finishing up");
         WriteUninstallEntry(Updater.Current);
         await Task.Delay(250);
@@ -125,6 +126,7 @@ public static class Install
             try { if (Directory.Exists(Program.Root) && !Directory.EnumerateFileSystemEntries(Program.Root).Any()) Directory.Delete(Program.Root); } catch { }
         }
         progress(.8, "Removing Rook");
+        Startup.RemoveInstalled();
         Registry.CurrentUser.DeleteSubKeyTree(Key, false);
         foreach (var f in new[] { Exe + ".old", Exe + ".new", Exe + ".bad" }) try { if (File.Exists(f)) File.Delete(f); } catch { }
         progress(1, "Done");

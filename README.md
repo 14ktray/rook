@@ -30,7 +30,7 @@ Games still start through their own launchers, so Steam and Epic need to be inst
 
 **Uninstall:** Windows **Settings > Apps > Installed apps > Rook**. Your settings and wallpapers stay unless you choose to delete them.
 
-Needs 64-bit Windows 10 (2004 or newer) or Windows 11, and Microsoft's WebView2, which Windows 11 already has.
+Needs 64-bit Windows 10 (2004 or newer) or Windows 11, and Microsoft's WebView2. Windows 11 already has it, and the installer gets it from Microsoft if yours doesn't.
 
 ## Use it
 
@@ -41,6 +41,8 @@ Needs 64-bit Windows 10 (2004 or newer) or Windows 11, and Microsoft's WebView2,
 | Change your Discord activity | Open a game or app, then **Show on Discord** (Discord must be open on this PC) |
 | Add wallpapers | **Wallpaper**, then drop pictures anywhere on the page |
 | Match your desktop icons to your wallpaper | **Desktop**, choose what you want, then **Put on my desktop** |
+| Change your picture | Drop one on your account button (top right), or anywhere on the account page |
+| Open Rook with Windows | Choose it in the installer, or **Settings > Open when Windows starts** |
 | Jump to anything | **Ctrl+K** |
 
 **Good to know:** EA, Ubisoft and GOG games aren't found automatically yet, but you can add them yourself. Rook keeps up to 100 wallpapers; when it's full, remove one to add another. It never removes any for you.

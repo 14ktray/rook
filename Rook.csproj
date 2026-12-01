@@ -24,6 +24,17 @@
     <Company>Rook</Company>
     <RookRepo Condition="'$(RookRepo)' == ''"></RookRepo>
     <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <!-- A smaller download: parts of .NET that Rook never uses are left out. Everything that's kept is kept whole, except
+         Windows' own API list, where only the parts Rook calls stay. -->
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <PublishTrimmed>true</PublishTrimmed>
+    <_SuppressWpfTrimError>true</_SuppressWpfTrimError>
+    <SuppressTrimAnalysisWarnings>true</SuppressTrimAnalysisWarnings>
+    <TrimMode>partial</TrimMode>
+    <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
+    <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
+    <CustomResourceTypesSupport>true</CustomResourceTypesSupport>
+    <EventSourceSupport>true</EventSourceSupport>
   </PropertyGroup>
   <ItemGroup>
     <!-- owner/name of the GitHub repository updates come from -->
@@ -35,4 +46,25 @@
     <EmbeddedResource Include="assets\fonts\Poppins-SemiBold.ttf" LogicalName="web/fonts/Poppins-SemiBold.ttf" />
     <Resource Include="assets\arcade.ico" Link="amethyst.ico" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Found by name while running, so nothing points at them directly. -->
+    <TrimmerRootAssembly Include="Rook" />
+    <TrimmerRootAssembly Include="PresentationFramework.Aero2" />
+    <TrimmerRootAssembly Include="PresentationFramework.AeroLite" />
+    <TrimmerRootAssembly Include="PresentationFramework.Classic" />
+    <TrimmerRootAssembly Include="Microsoft.CSharp" />
+    <TrimmerRootAssembly Include="System.Private.CoreLib" />
+    <TrimmerRootAssembly Include="WinRT.Runtime" />
+  </ItemGroup>
+  <Target Name="KeepWhole" AfterTargets="PrepareForILLink">
+    <ItemGroup>
+      <ManagedAssemblyToLink Condition="'%(Filename)' != 'Microsoft.Windows.SDK.NET'">
+        <TrimMode>copyused</TrimMode>
+        <IsTrimmable>false</IsTrimmable>
+      </ManagedAssemblyToLink>
+      <ManagedAssemblyToLink Condition="'%(Filename)' == 'Microsoft.Windows.SDK.NET'">
+        <TrimMode>link</TrimMode>
+      </ManagedAssemblyToLink>
+    </ItemGroup>
+  </Target>
 </Project>

@@ -1179,3 +1179,18 @@ body:has(.wv) .credit { display: none; }
 .upd-btn { height: 28px; padding: 0 13px; margin-right: 8px; border-radius: 999px; font-size: 12.5px; font-weight: 700; background: #7b5cff; color: #fff; box-shadow: 0 4px 18px rgba(123,92,255,.5); flex: none; }
 .upd-btn[hidden] { display: none; }
 .upd-btn:hover { filter: brightness(1.12); }
+
+/* ---------------------------------------------------------------- your own picture */
+.pfp-letter { display: grid; place-items: center; width: 100%; height: 100%; font-weight: 800; color: #fff; background: linear-gradient(140deg, #a86bff, #4a24d8); }
+.acct-btn .pfp-letter { font-size: 14px; } .ah-ava .pfp-letter { font-size: 44px; }
+button.ah-ava { position: relative; cursor: pointer; padding: 0; }
+.pfp-hint { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 13px; font-weight: 700; color: #fff; background: rgba(0,0,0,.6); opacity: 0; transition: opacity .2s; }
+.pfp-hint svg { width: 22px !important; height: 22px !important; stroke: #fff; fill: none; stroke-width: 2.4; stroke-linecap: round; }
+button.ah-ava:hover .pfp-hint, button.ah-ava:focus-visible .pfp-hint, .pfp-drag .ah-ava .pfp-hint { opacity: 1; }
+.pfp-edit { width: 34px; height: 34px; margin-left: 8px; border-radius: 50%; display: inline-grid; place-items: center; vertical-align: middle; opacity: .55; transition: opacity .2s, background .2s; }
+.pfp-edit:hover { opacity: 1; background: rgba(255,255,255,.12); } .pfp-edit svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linejoin: round; }
+.pfp-drag .acct-btn, .pfp-drag .ah-ava { box-shadow: 0 0 0 3px var(--accent), 0 0 30px rgba(var(--accent-rgb), .6); }
+.pfp-crop { position: relative; width: 280px; height: 280px; margin: 0 auto 18px; border-radius: 50%; overflow: hidden; cursor: grab; touch-action: none; box-shadow: 0 0 0 3px rgba(255,255,255,.16), 0 20px 60px rgba(0,0,0,.5); }
+.pfp-crop:active { cursor: grabbing; } .pfp-crop canvas { width: 100%; height: 100%; display: block; }
+.pfp-zoom { width: 280px; margin: 0 auto 8px; }
+.ah-ava { border-radius: 50%; }

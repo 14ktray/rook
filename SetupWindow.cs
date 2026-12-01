@@ -173,7 +173,7 @@ public sealed class SetupWindow : Window
     }
 
     // ------------------------------ installing
-    private bool desktop = true;
+    private bool desktop = true, startup = Startup.On;
     private void Welcome()
     {
         bool again = Install.Existing;
@@ -181,6 +181,7 @@ public sealed class SetupWindow : Window
             Txt("All your Steam and Epic games, in one place.", 18, 0xFFC9CDF0, top: 6),
             Chips("Free", "Open source", "No account", "No admin needed"),
             Switch("Put Rook on my desktop", desktop, v => desktop = v),
+            Switch("Open Rook when I turn on my PC", startup, v => startup = v),
             Row(Big(again ? "Update" : "Install", true, () => _ = DoInstall()), Big("Details", false, Details)),
             Txt($"Version {Updater.Current.ToString(3)} · about {new System.IO.FileInfo(Environment.ProcessPath!).Length >> 20} MB", 13, 0xFF9AA0CC, top: 20));
     }
@@ -191,7 +192,7 @@ public sealed class SetupWindow : Window
         Show(Txt("What gets installed", 36, w: FontWeights.Bold), new Border { Height = 18 },
             Line("Where", "%LOCALAPPDATA%\\Programs\\Rook, just for your Windows account"),
             Line("What Rook reads on your PC", "Installed Steam and Epic games, installed apps, your wallpaper, PC specs, what's playing, and your Steam name and friends list. It stays on your PC."),
-            Line("What it goes online for", "Game info and pictures from Steam, Microsoft, Wikipedia and similar sites. Your Steam friends' public profiles when you open that page. Updates from GitHub."),
+            Line("What it goes online for", "Game info and pictures from Steam, Microsoft, Wikipedia and similar sites. Your Steam friends' public profiles when you open that page. Updates from GitHub, and WebView2 from Microsoft if Windows doesn't have it."),
             Line("Updates", "Downloaded quietly and checked against the developer's signature. You can turn them off in Settings."),
             Row(Big("Back", false, Welcome)));
     }
@@ -210,7 +211,7 @@ public sealed class SetupWindow : Window
         var (report, ui) = Progress();
         Show(Txt("Setting things up", 44, w: FontWeights.Bold), ui);
         busy = true;
-        try { await Task.Delay(350); await Task.Run(() => RunSta(() => Install.Run(desktop, report))); await Task.Delay(300); busy = false; Done(); }
+        try { await Task.Delay(350); await Task.Run(() => RunSta(() => Install.Run(desktop, startup, report))); await Task.Delay(300); busy = false; Done(); }
         catch (Exception e) { busy = false; Program.Log("Install: " + e); Problem(e.Message, () => _ = DoInstall()); }
     }
 
@@ -223,20 +224,27 @@ public sealed class SetupWindow : Window
         if (error != null) throw new InvalidOperationException(error.Message, error);
     }
 
-    private static bool HasWebView() { try { return !string.IsNullOrEmpty(Microsoft.Web.WebView2.Core.CoreWebView2Environment.GetAvailableBrowserVersionString()); } catch { return false; } }
-
     private void Done()
     {
-        if (!HasWebView())
-        {
-            Show(Txt("One more thing", 44, w: FontWeights.Bold),
-                Txt("Rook is installed, but Windows is missing Microsoft's WebView2, which draws its screens. It's free and comes from Microsoft.", 17, 0xFFC9CDF0, top: 8),
-                Row(Big("Get WebView2", true, () => Process.Start(new ProcessStartInfo("https://developer.microsoft.com/microsoft-edge/webview2/consumer/") { UseShellExecute = true })), Big("I have it now", false, Done)));
-            return;
-        }
+        if (!WebViewSetup.Present) { _ = DoWebView(); return; }
         Show(Txt("You're all set", 52, w: FontWeights.Bold),
             Txt("Rook is in your Start menu" + (desktop ? " and on your desktop" : "") + ". It keeps itself up to date.", 18, 0xFFC9CDF0, top: 6),
             Row(Big("Open Rook", true, () => { Process.Start(new ProcessStartInfo(Install.Exe) { UseShellExecute = false, WorkingDirectory = Install.Dir }); Close(); }), Big("Close", false, Close)));
+    }
+
+    /// <summary>Rook is in place; Windows is only missing the part that draws it.</summary>
+    private async Task DoWebView()
+    {
+        var (report, ui) = Progress();
+        Show(Txt("One more piece", 44, w: FontWeights.Bold), Txt("Windows is missing Microsoft's WebView2, which draws Rook's screens. It's free.", 17, 0xFFC9CDF0, top: 8), ui);
+        busy = true;
+        try { await Task.Delay(400); await Task.Run(() => WebViewSetup.Get(report)); await Task.Delay(400); busy = false; Done(); }
+        catch (Exception e)
+        {
+            busy = false; Program.Log("WebView2: " + e);
+            Show(Txt("Rook needs WebView2", 44, w: FontWeights.Bold), Txt(e.Message, 17, 0xFFC9CDF0, top: 8),
+                Row(Big("Try again", true, Done), Big("Get it from Microsoft", false, () => Process.Start(new ProcessStartInfo("https://developer.microsoft.com/microsoft-edge/webview2/consumer/") { UseShellExecute = true }))));
+        }
     }
 
     private void Problem(string message, Action retry) => Show(Txt("That didn't work", 44, w: FontWeights.Bold), Txt(message, 17, 0xFFC9CDF0, top: 8), Row(Big("Try again", true, retry), Big("Close", false, Close)));
@@ -275,7 +283,7 @@ public sealed class SetupWindow : Window
             using var f = System.IO.File.Create(System.IO.Path.Combine(dir, n + ".png")); enc.Save(f);
         }
         if (removing) { await Shot("remove"); wipe = what == "wipe"; await DoRemove(); await Shot("removed"); }
-        else { await Shot("welcome"); Details(); await Shot("details"); Problem("There isn't enough space on the disk.", () => { }); await Shot("problem"); var t = DoInstall(); await Shot("progress"); await t; await Shot("done"); }
+        else { await Shot("welcome"); Details(); await Shot("details"); Problem("There isn't enough space on the disk.", () => { }); await Shot("problem"); if (what == "startup") startup = true; if (what == "nostartup") startup = false; var t = DoInstall(); await Shot("progress"); await t; for (int i = 0; i < 120 && busy; i++) await Task.Delay(500); await Task.Delay(1500); for (int i = 0; i < 120 && busy; i++) await Task.Delay(500); await Shot("done"); System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "webview.txt"), WebViewSetup.Present.ToString()); }
         Close();
     }
 }

@@ -85,9 +85,9 @@ public static class Downloads
         var list = new List<object>();
         try
         {
-            string? steam = Registry.GetValue(@"HKEY_CURRENT_USER\Software\Valve\Steam", "SteamPath", null) as string;
-            if (steam == null) return list;
-            steam = steam.Replace('/', '\\');
+            string? steam = SteamUser.Folder;
+            long account = SteamUser.Account;
+            if (steam == null || account <= 0) return list;
             var libraries = new List<string> { steam };
             string folders = Path.Combine(steam, "steamapps", "libraryfolders.vdf");
             if (File.Exists(folders)) libraries.AddRange(Vdf.Values(File.ReadAllText(folders), "path").Select(p => p.Replace(@"\\", @"\")));
@@ -100,7 +100,7 @@ public static class Downloads
                     // Only manifests touched recently can be downloading.
                     if ((DateTime.Now - File.GetLastWriteTime(file)).TotalMinutes > 30) continue;
                     var state = Vdf.Parse(File.ReadAllText(file)).GetValueOrDefault("AppState") as Dictionary<string, object>;
-                    if (state == null) continue;
+                    if (state == null || !SteamUser.Mine(state, account, Array.Empty<string>())) continue;
                     long.TryParse(state.GetValueOrDefault("BytesToDownload") as string, out long total);
                     long.TryParse(state.GetValueOrDefault("BytesDownloaded") as string, out long done);
                     int.TryParse(state.GetValueOrDefault("StateFlags") as string, out int flags);

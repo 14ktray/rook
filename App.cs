@@ -64,10 +64,13 @@ public static class Program
             try { System.Diagnostics.Process.GetProcessById(int.Parse(args[after + 1])).WaitForExit(15000); } catch { }
             args = args.Where((_, i) => i != after && i != after + 1).ToArray();
         }
+        bool atStartup = args.Contains("--startup");
+        args = args.Where(a => a != "--startup").ToArray();
         if (Updater.RolledBack()) return;
         using var single = new System.Threading.Mutex(true, Install.Test != null || args.Any(a => a.StartsWith("--")) ? "Local\\AmethystArcade.Test." + Environment.ProcessId : "Local\\AmethystArcade", out bool first);
         if (!first)
         {
+            if (atStartup) return;
             // Already open: bring that window forward instead of doing nothing.
             foreach (var p in System.Diagnostics.Process.GetProcessesByName("Rook")) if (p.Id != Environment.ProcessId && p.MainWindowHandle != IntPtr.Zero) { if (IsIconic(p.MainWindowHandle)) ShowWindow(p.MainWindowHandle, 9); SetForegroundWindow(p.MainWindowHandle); }
             return;
@@ -112,7 +115,10 @@ public static class Program
             return;
         }
         int shots = Array.IndexOf(args, "--shots");
-        app.Run(new MainWindow(shots >= 0 ? args[shots + 1] : null));
+        var main = new MainWindow(shots >= 0 ? args[shots + 1] : null);
+        // Opened by Windows: waits in the taskbar instead of covering the screen.
+        if (atStartup) { main.WindowState = WindowState.Minimized; main.ShowActivated = false; }
+        app.Run(main);
     }
 
     public static void Log(string line)
@@ -366,6 +372,7 @@ public sealed class MainWindow : Window
             object? data = cmd switch
             {
                 "http" => await Bridge.Http(msg!["url"]!.ToString(), (int?)msg["ttl"] ?? 3600),
+                "startup" => msg!["on"] is { } son ? Startup.Set(son.GetValue<bool>()) : Startup.On,
                 "updateInfo" => Updater.Info,
                 "updateCheck" => await Task.Run(Updater.Check),
                 "updateRestart" => RestartForUpdate(),
@@ -742,13 +749,13 @@ public static class Library
 
     private static IEnumerable<object> Steam()
     {
-        string? steam = Registry.GetValue(@"HKEY_CURRENT_USER\Software\Valve\Steam", "SteamPath", null) as string;
-        if (steam == null || !Directory.Exists(steam)) yield break;
-        steam = steam.Replace('/', '\\');
+        string? steam = SteamUser.Folder;
+        long account = SteamUser.Account;
+        if (steam == null || account <= 0) yield break;
         var libraries = new List<string> { steam };
         string folders = Path.Combine(steam, "steamapps", "libraryfolders.vdf");
         if (File.Exists(folders)) libraries.AddRange(Vdf.Values(File.ReadAllText(folders), "path").Select(p => p.Replace(@"\\", @"\")));
-        var playtime = Playtime(steam);
+        var playtime = Playtime(steam, account, out var mine);
         var seen = new HashSet<string>();
         foreach (var lib in libraries.Distinct(StringComparer.OrdinalIgnoreCase))
         {
@@ -760,7 +767,7 @@ public static class Library
                 var state = root.GetValueOrDefault("AppState") as Dictionary<string, object>;
                 if (state == null) continue;
                 string appid = state.GetValueOrDefault("appid") as string ?? "", name = state.GetValueOrDefault("name") as string ?? "";
-                if (appid.Length == 0 || Tools.Contains(appid) || !seen.Add(appid)) continue;
+                if (appid.Length == 0 || Tools.Contains(appid) || !SteamUser.Mine(state, account, mine) || !seen.Add(appid)) continue;
                 if (name.Contains("Redistributable", StringComparison.OrdinalIgnoreCase) || name.StartsWith("Proton", StringComparison.OrdinalIgnoreCase) || name.Contains("Runtime", StringComparison.OrdinalIgnoreCase)) continue;
                 long.TryParse(state.GetValueOrDefault("SizeOnDisk") as string, out long size);
                 string dir = Path.Combine(apps, "common", state.GetValueOrDefault("installdir") as string ?? "");
@@ -770,43 +777,37 @@ public static class Library
         }
     }
 
-    /// <summary>Minutes played and when, from the Steam account on this PC that has the most.</summary>
-    private static Dictionary<string, (int minutes, long last)> Playtime(string steam)
+    /// <summary>Minutes played and when, for this person's own Steam account, and every game in its list.</summary>
+    private static Dictionary<string, (int minutes, long last)> Playtime(string steam, long account, out HashSet<string> mine)
     {
-        var best = new Dictionary<string, (int, long)>();
-        string users = Path.Combine(steam, "userdata");
-        if (!Directory.Exists(users)) return best;
-        foreach (var user in Directory.GetDirectories(users))
+        var found = new Dictionary<string, (int, long)>();
+        mine = new HashSet<string>();
+        string cfg = Path.Combine(steam, "userdata", account.ToString(), "config", "localconfig.vdf");
+        if (!File.Exists(cfg)) return found;
+        try
         {
-            string cfg = Path.Combine(user, "config", "localconfig.vdf");
-            if (!File.Exists(cfg)) continue;
-            try
+            var root = Vdf.Parse(File.ReadAllText(cfg));
+            var apps = Vdf.Find(root, "UserLocalConfigStore", "Software", "Valve", "Steam", "apps") ?? Vdf.Find(root, "UserLocalConfigStore", "Software", "valve", "Steam", "apps");
+            if (apps == null) return found;
+            foreach (var (appid, value) in apps)
             {
-                var root = Vdf.Parse(File.ReadAllText(cfg));
-                var apps = Vdf.Find(root, "UserLocalConfigStore", "Software", "Valve", "Steam", "apps") ?? Vdf.Find(root, "UserLocalConfigStore", "Software", "valve", "Steam", "apps");
-                if (apps == null) continue;
-                var found = new Dictionary<string, (int, long)>();
-                foreach (var (appid, value) in apps)
-                {
-                    if (value is not Dictionary<string, object> a) continue;
-                    int.TryParse(a.GetValueOrDefault("Playtime") as string, out int minutes);
-                    long.TryParse(a.GetValueOrDefault("LastPlayed") as string, out long last);
-                    if (minutes > 0 || last > 0) found[appid] = (minutes, last);
-                }
-                if (found.Values.Sum(x => x.Item1) > best.Values.Sum(x => x.Item1)) best = found;
-            }
-            catch (Exception e)
-            {
-                Program.Log("Playtime: " + e.Message);
+                if (value is not Dictionary<string, object> a) continue;
+                int.TryParse(a.GetValueOrDefault("Playtime") as string, out int minutes);
+                long.TryParse(a.GetValueOrDefault("LastPlayed") as string, out long last);
+                if (minutes > 0 || last > 0) { found[appid] = (minutes, last); mine.Add(appid); }
             }
         }
-        return best;
+        catch (Exception e)
+        {
+            Program.Log("Playtime: " + e.Message);
+        }
+        return found;
     }
 
     private static IEnumerable<object> Epic()
     {
         string dir = @"C:\ProgramData\Epic\EpicGamesLauncher\Data\Manifests";
-        if (!Directory.Exists(dir)) yield break;
+        if (!Directory.Exists(dir) || !SteamUser.UsesEpic) yield break;
         foreach (var file in Directory.GetFiles(dir, "*.item"))
         {
             JsonNode? j;

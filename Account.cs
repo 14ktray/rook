@@ -18,22 +18,10 @@ public static class SteamAccount
     {
         try
         {
-            string? steam = Registry.GetValue(@"HKEY_CURRENT_USER\Software\Valve\Steam", "SteamPath", null) as string;
-            if (steam == null) return null;
-            steam = steam.Replace('/', '\\');
-            string users = Path.Combine(steam, "config", "loginusers.vdf");
-            if (!File.Exists(users)) return null;
-            var all = Vdf.Parse(File.ReadAllText(users)).GetValueOrDefault("users") as Dictionary<string, object>;
-            if (all == null || all.Count == 0) return null;
-            // The account Steam signs in with: "MostRecent", else auto sign-in, else the newest.
-            var pick = all
-                .Select(kv => (id: kv.Key, d: kv.Value as Dictionary<string, object> ?? new()))
-                .OrderByDescending(u => u.d.GetValueOrDefault("MostRecent") as string == "1")
-                .ThenByDescending(u => u.d.GetValueOrDefault("AutoLogin") as string == "1")
-                .ThenByDescending(u => long.TryParse(u.d.GetValueOrDefault("Timestamp") as string ?? u.d.GetValueOrDefault("timestamp") as string, out long t) ? t : 0)
-                .First();
-            if (!long.TryParse(pick.id, out long id64)) return null;
-            long account = id64 - Base;
+            string? steam = SteamUser.Folder;
+            long account = SteamUser.Account;
+            if (steam == null || account <= 0) return null;
+            long id64 = account + Base;
             var friends = new List<object>();
             string cfg = Path.Combine(steam, "userdata", account.ToString(), "config", "localconfig.vdf");
             if (File.Exists(cfg))
@@ -49,7 +37,7 @@ public static class SteamAccount
                     }
                 }
             }
-            return new { id64 = id64.ToString(), name = pick.d.GetValueOrDefault("PersonaName") as string ?? "", friends };
+            return new { id64 = id64.ToString(), name = SteamUser.Name(account), friends };
         }
         catch (Exception e)
         {

@@ -670,7 +670,7 @@ const App = (() => {
   const dragLayer = document.createElement("div");
   dragLayer.className = "wv-drop"; dragLayer.hidden = true;
   document.body.append(dragLayer);
-  let dragIdle = 0;
+  let dragIdle = 0, pfpIdle = 0;
   const wallDragEnd = () => { clearTimeout(dragIdle); dragLayer.hidden = true; dragLayer.innerHTML = ""; delete dragLayer.dataset.mode; wallDrag = null; document.body.classList.remove("wv-dragging"); };
   function wallDragOpen(mode) {
     if (dragLayer.dataset.mode === mode) return;
@@ -700,6 +700,8 @@ const App = (() => {
     // Without this, dropping a file would replace the whole app with that file.
     e.preventDefault();
     if (!wallDrag) {
+      const pfp = pfpTarget(e); document.body.classList.toggle("pfp-drag", pfp);
+      if (pfp) { e.dataTransfer.dropEffect = "copy"; clearTimeout(pfpIdle); pfpIdle = setTimeout(() => document.body.classList.remove("pfp-drag"), 300); return; }
       if (page !== "wallpaper") { e.dataTransfer.dropEffect = "none"; return; }
       e.dataTransfer.dropEffect = "copy";
       wallDragOpen("files");
@@ -714,6 +716,8 @@ const App = (() => {
   document.addEventListener("drop", e => {
     if (!wallDrag && !isFiles(e)) return;
     e.preventDefault();
+    document.body.classList.remove("pfp-drag");
+    if (!wallDrag && isFiles(e) && pfpTarget(e)) { const f = e.dataTransfer.files[0]; if (f) pfpOpen(f); return; }
     const folderDrop = e.target.closest?.("[data-folder-drop]")?.dataset.folderDrop;
     const drag = wallDrag, zone = e.target.closest?.("[data-zone]")?.dataset.zone || (e.target.closest?.("#wvHero") ? "use" : ""), files = drag ? [] : [...e.dataTransfer.files];
     $("#wvHero")?.classList.remove("over");
@@ -1356,15 +1360,72 @@ const App = (() => {
     steamProfiles.set(id64, p);
     return p;
   }
+  // ------------------------------ your own picture and name (kept on this PC; nothing to do with Steam)
+  // Steam's grey question mark is the picture of someone who hasn't chosen one, so it counts as none.
+  const steamPic = prof => prof?.avatar && !/fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb/.test(prof.avatar) ? prof.avatar : "";
+  const myName = prof => state.myName || prof?.name || steamMe?.name || "";
+  const myPic = prof => {
+    if (/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(state.pfp || "")) return `<img src="${state.pfp}" alt="" draggable="false">`;
+    if (steamPic(prof)) return `<img src="${pxe(steamPic(prof))}" alt="" draggable="false">`;
+    const n = myName(prof); return n ? `<b class="pfp-letter">${esc([...n][0].toUpperCase())}</b>` : ic("user");
+  };
+  let pfpCrop = null;
+  async function pfpShow() {
+    const prof = steamMe ? await steamProfile(steamMe.id64) : null;
+    const btn = $("#acctBtn"); if (btn) { btn.innerHTML = myPic(prof); btn.title = myName(prof) || "Your account"; }
+    if (page === "account" && $("#acctHead .ah-txt h1")) $("#acctHead").innerHTML = acctHead(prof);
+  }
+  function pfpPick() {
+    const i = document.createElement("input"); i.type = "file"; i.accept = "image/*";
+    i.onchange = () => i.files[0] && pfpOpen(i.files[0]); i.click();
+  }
+  /** Lets you place the picture in the circle: drag it to move, slide or scroll to zoom. */
+  async function pfpOpen(file) {
+    if (!/^image\//.test(file.type) && !PIC.test(file.name)) return toast("That isn't a picture", "Use a JPG, PNG, BMP, GIF or WebP", "", "user");
+    if (file.size > 40e6) return toast("That picture is too big", "40 MB at most", "", "user");
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.src = url;
+    try { await img.decode(); } catch { URL.revokeObjectURL(url); return toast("Couldn't open that picture", "", "", "user"); }
+    pfpCrop = { img, zoom: 1, x: 0, y: 0 };
+    modal(`<h2>Your picture</h2><p class="muted" style="margin:0 0 16px">Drag it to move, scroll or slide to zoom.</p><div class="pfp-crop" id="pfpCrop"><canvas width="560" height="560" id="pfpCv"></canvas></div><label class="wv-slide pfp-zoom"><input type="range" id="pfpZoom" min="100" max="400" value="100" aria-label="Zoom" style="--v:0%"></label><div class="pick-foot"><button class="btn glass small" data-act="pfp">Choose another</button><div class="grow"></div><button class="btn accent small" data-act="pfpgo">Use this picture</button></div>`);
+    const box = $("#pfpCrop"), z = $("#pfpZoom");
+    z.addEventListener("input", () => { pfpCrop.zoom = z.value / 100; pfpDraw(); });
+    box.addEventListener("wheel", e => { e.preventDefault(); z.value = Math.max(100, Math.min(400, +z.value - Math.sign(e.deltaY) * 12)); pfpCrop.zoom = z.value / 100; pfpDraw(); }, { passive: false });
+    box.addEventListener("pointerdown", e => {
+      box.setPointerCapture(e.pointerId); let x = e.clientX, y = e.clientY; const k = 560 / box.clientWidth;
+      const move = ev => { pfpCrop.x += (ev.clientX - x) * k; pfpCrop.y += (ev.clientY - y) * k; x = ev.clientX; y = ev.clientY; pfpDraw(); };
+      box.addEventListener("pointermove", move);
+      for (const n of ["pointerup", "pointercancel"]) box.addEventListener(n, () => box.removeEventListener("pointermove", move), { once: true });
+    });
+    pfpDraw();
+  }
+  function pfpDraw(cv = $("#pfpCv")) {
+    const c = pfpCrop; if (!c || !cv) return;
+    const s = 560 / Math.min(c.img.naturalWidth, c.img.naturalHeight) * c.zoom, w = c.img.naturalWidth * s, h = c.img.naturalHeight * s;
+    c.x = Math.max(-(w - 560) / 2, Math.min((w - 560) / 2, c.x)); c.y = Math.max(-(h - 560) / 2, Math.min((h - 560) / 2, c.y));
+    const g = cv.getContext("2d"), k = cv.width / 560; g.imageSmoothingQuality = "high";
+    g.fillStyle = "#1c1c20"; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(c.img, ((560 - w) / 2 + c.x) * k, ((560 - h) / 2 + c.y) * k, w * k, h * k);
+    const z = $("#pfpZoom"); if (z) z.style.setProperty("--v", (c.zoom - 1) / 3 * 100 + "%");
+  }
+  function pfpSave() {
+    if (!pfpCrop) return;
+    const cv = document.createElement("canvas"); cv.width = cv.height = 256; pfpDraw(cv);
+    const before = state.pfp; state.pfp = cv.toDataURL("image/jpeg", .9);
+    try { save(); } catch { state.pfp = before; return toast("Couldn't save that picture", "", "", "user"); }
+    URL.revokeObjectURL(pfpCrop.img.src); pfpCrop = null; closeModal(); pfpShow(); toast("Looking good", "That's your picture now", state.pfp, "user");
+  }
+  function pfpName() {
+    modal(`<h2>Your name</h2><p class="muted" style="margin:0 0 12px">Only shown in Rook. Leave it empty to use your Steam name.</p><input class="pe-in" id="pfpNameIn" maxlength="32" value="${esc(state.myName || "")}" placeholder="${esc(steamMe?.name || "Name")}" spellcheck="false"><div class="pick-foot"><div class="grow"></div><button class="btn accent small" data-act="pfpnamego">Save</button></div>`);
+    const i = $("#pfpNameIn"); i.focus(); i.select(); i.addEventListener("keydown", e => { if (e.key === "Enter") $("[data-act=pfpnamego]").click(); });
+  }
+  // A picture dropped on the account button, or anywhere on the account page.
+  const pfpTarget = e => !!e.target?.closest?.("#acctBtn") || page === "account";
   async function initAccount() {
     const btn = $("#acctBtn");
     if (!btn) return;
-    btn.innerHTML = ic("user");
-    const me = await loadAccount();
-    if (!me) return;
-    const prof = await steamProfile(me.id64);
-    if (prof?.avatar) btn.innerHTML = `<img src="${pxe(prof.avatar)}" alt="">`;
-    btn.title = (prof?.name || me.name || "Your account");
+    btn.innerHTML = myPic(null);
+    await loadAccount();
+    await pfpShow();
   }
 
   // Your rig's power: graphics matters most, then the processor, then memory.
@@ -1394,11 +1455,11 @@ const App = (() => {
   function acctHead(prof) {
     const lib = libraryGames(), inst = lib.filter(g => g.installed), mins = lib.reduce((n, g) => n + (g.minutes || 0), 0);
     const mine = myRig(), score = mine ? rigScore(mine) : 0, tier = tierOf(score);
-    const name = prof?.name || steamMe?.name || "Your account";
-    return `<div class="ah-ava">${prof?.avatar ? `<img src="${pxe(prof.avatar)}" alt="">` : ic("user")}</div>
-      <div class="ah-txt"><small>${steamMe ? "STEAM · SIGNED IN ON THIS PC" : "NOT SIGNED IN TO STEAM"}</small><h1>${esc(name)}</h1>
+    const name = myName(prof) || "Your account";
+    return `<button class="ah-ava" data-act="pfp" title="Change your picture, or drop one here">${myPic(prof)}<span class="pfp-hint">${lineIc("plus")}Change</span></button>
+      <div class="ah-txt"><small>${steamMe ? "STEAM · SIGNED IN ON THIS PC" : "NOT SIGNED IN TO STEAM"}</small><h1>${esc(name)}<button class="pfp-edit" data-act="pfpname" title="Change your name"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg></button></h1>
         <div class="ah-pills"><span>${ic("library")}${inst.length} games installed</span><span>${ic("clock")}${hours(mins)} played</span>${steamMe ? `<span>${ic("users")}${steamMe.friends.length} Steam friends</span>` : ""}${mine && DEMO ? `<span class="tier" style="--c:${tier[2]}">${ic("cpu")}${tier[1]} rig · ${score}</span>` : ""}</div></div>
-      ${steamMe ? `<button class="btn glass small" data-act="open" data-url="https://steamcommunity.com/profiles/${steamMe.id64}">${lineIc("ext")} Steam profile</button>` : ""}`;
+      ${state.pfp ? '<button class="btn glass small" data-act="pfpoff">Remove picture</button>' : ""}${steamMe ? `<button class="btn glass small" data-act="open" data-url="https://steamcommunity.com/profiles/${steamMe.id64}">${lineIc("ext")} Steam profile</button>` : ""}`;
   }
   async function drawAcct(ok) {
     const body = $("#acctBody");
@@ -2921,7 +2982,7 @@ const App = (() => {
         const prof = steamMe ? await steamProfile(steamMe.id64) : null;
         if (!ok()) return;
         $("#acctHead").innerHTML = acctHead(prof);
-        if (prof?.avatar) setGlow(prof.avatar);
+        if (state.pfp) setGlow(""); else if (steamPic(prof)) setGlow(prof.avatar);
         PAGES.account.draw = () => drawAcct(ok);
         drawAcct(ok);
       },
@@ -3123,6 +3184,7 @@ const App = (() => {
             ${cell("keys", "#8e8e93", "Keyboard shortcuts", '<button class="btn small glass" data-act="keys">Show</button>', "Ctrl+K jumps to anything")}</div>
           <div class="group-title">General</div><div class="group">
             ${cell("home", "#0a84ff", "Open on", `<select class="select" data-act="start">${TABS.slice(0, 6).map(([id, l]) => `<option value="${id}" ${s.start === id ? "selected" : ""}>${l}</option>`).join("")}</select>`)}
+            ${cell("bolt", "#30d158", "Open when Windows starts", `<button class="switch" id="startupSw" data-act="startup" aria-label="Open when Windows starts"></button>`, "Waits in your taskbar until you need it")}
             ${cell("region", "#ff375f", "Store region", `<select class="select" data-act="region">${[["gb", "United Kingdom"], ["us", "United States"], ["eu", "Europe"], ["ca", "Canada"], ["au", "Australia"]].map(([v, l]) => `<option value="${v}" ${s.region === v ? "selected" : ""}>${l}</option>`).join("")}</select>`, "For Steam prices")}
             ${cell("eye", "#8e8e93", "Hidden games", `<button class="btn small glass" data-act="unhide" ${state.hidden.length ? "" : "disabled"}>Show all</button>`, state.hidden.length ? state.hidden.length + " hidden" : "None")}
             ${cell("refresh", "#64d2ff", "Store data", '<button class="btn small glass" data-act="clearcache">Refresh</button>', "Pages are kept for a few hours so they open instantly")}</div>
@@ -3137,6 +3199,7 @@ const App = (() => {
 </div>`;
       },
       async fill(_, ok) {
+        rpc("startup").then(on => $("#startupSw")?.classList.toggle("on", !!on)).catch(() => { });
         await Promise.all([refreshDesktop(), loadSpecs()]);
         if (!ok()) return;
         if (pcSpecs) {
@@ -3342,6 +3405,12 @@ const App = (() => {
         rig3d($("#rigModal"), r);
         break;
       }
+      case "startup": rpc("startup", { on: !t.classList.contains("on") }).then(on => t.classList.toggle("on", !!on)).catch(e => toast("Couldn't change that", e.message, "", "bolt")); break;
+      case "pfp": pfpPick(); break;
+      case "pfpgo": pfpSave(); break;
+      case "pfpoff": state.pfp = ""; save(); closeModal(); pfpShow(); toast("Picture removed", "", "", "user"); break;
+      case "pfpname": pfpName(); break;
+      case "pfpnamego": state.myName = $("#pfpNameIn").value.trim().slice(0, 32); save(); closeModal(); pfpShow(); break;
       case "updcheck": rpc("updateCheck").then(showUpdate).catch(e => toast("Couldn't check", e.message, "", "bolt")); break;
       case "updrestart": rpc("updateRestart"); break;
       case "updauto": state.settings.autoUpdate = state.settings.autoUpdate === false; save(); t.classList.toggle("on", state.settings.autoUpdate); break;
