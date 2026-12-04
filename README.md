@@ -2,6 +2,20 @@
 <h1 align="center">Rook</h1>
 <p align="center"><b>1 for all.</b> Your Steam and Epic games in one good-looking place. Free and open source, for Windows.</p>
 
+<p align="center">
+  <a href="https://github.com/14ktray/rook/releases/latest"><b>Download for Windows</b></a>
+</p>
+
+<img src="docs/screenshots/library.jpg" width="100%" alt="Rook's library showing game covers in a grid">
+
+<table>
+<tr><td width="50%" valign="top"><img src="docs/screenshots/wallpaper.jpg" width="100%" alt="Wallpaper page with a red sports car and matching red controls"><br><b>Wallpapers that theme the app</b></td><td width="50%" valign="top"><img src="docs/screenshots/collections.jpg" width="100%" alt="Wallpaper collections and gallery"><br><b>Collections</b></td></tr>
+<tr><td width="50%" valign="top"><img src="docs/screenshots/store.jpg" width="100%" alt="Store page with a featured game"><br><b>Store pages and deals</b></td><td width="50%" valign="top"><img src="docs/screenshots/discord.jpg" width="100%" alt="Editor for what your Discord profile shows"><br><b>Your Discord activity</b></td></tr>
+<tr><td width="50%" valign="top"><img src="docs/screenshots/consoles.jpg" width="100%" alt="PlayStation 5 best sellers"><br><b>Console best sellers</b></td><td width="50%" valign="top"><img src="docs/screenshots/apps.jpg" width="100%" alt="Creative apps list"><br><b>Apps from their official sites</b></td></tr>
+</table>
+
+<sub>Screenshots use sample games. Game art and logos belong to their owners.</sub>
+
 ## What it does
 
 - **One library** for your Steam and Epic games, plus any game you add yourself
@@ -9,6 +23,7 @@
 - **Discord status** editor
 - **Wallpapers** with collections, rotation and colours that follow your wallpaper
 - **Desktop setups** that match icons to your wallpaper
+- **Your own picture and name**, and the option to open with Windows
 - **Seasonal themes**, including Santa
 
 Games still start through their own launchers, so Steam and Epic need to be installed for their games. Rook never downloads games itself.
